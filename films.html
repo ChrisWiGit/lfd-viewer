@@ -1,0 +1,618 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Films</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Layout: player on the left (sticky), film list on the right; stacked on narrow screens. */
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --ink:#15202b; --muted:#566574; --line:#cfd6de;
+  --accent:#b45a00; --accent-ink:#ffffff; --screen:#000;
+  --f-head:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);margin:0}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 22px/1.1 var(--f-head);letter-spacing:.04em;text-transform:uppercase;margin:0}
+h1 span{color:var(--accent)}
+header a{font:500 12px var(--f-mono);color:var(--accent);margin-left:auto}
+.count{font:400 12px var(--f-mono);color:var(--muted)}
+.wrap{display:grid;grid-template-columns:minmax(0,980px) minmax(280px,1fr);gap:16px;padding:16px;align-items:start}
+@media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:6px;position:sticky;top:8px;z-index:3}
+.pt{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.pt b{font:600 15px var(--f-head);letter-spacing:.04em}
+.pt span{font:400 12px var(--f-mono);color:var(--muted)}
+.screen{background:var(--screen);display:grid;place-items:center;padding:0;overflow:auto}
+canvas{display:block;image-rendering:pixelated;width:100%;max-width:960px;aspect-ratio:8/5;background:#000}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bar label{display:flex;align-items:center;gap:8px}
+/* full screen: the picture as large as fits, pixels kept sharp */
+.screen:fullscreen{background:#000;display:grid;place-items:center}
+.screen:fullscreen canvas{width:min(100vw,160vh);max-width:none;height:auto}
+.bar .opts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}  /* second row */
+.bar input[type=range]{accent-color:var(--accent);width:130px}
+#seek{flex:1 1 220px;width:auto}
+.bar button{font:500 12px var(--f-mono);background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:6px 12px;cursor:pointer;min-width:84px}
+output{min-width:6ch;color:var(--ink);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.side input[type=search]{width:100%;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:7px 10px;margin-bottom:12px}
+.group h2{font:600 13px var(--f-head);letter-spacing:.12em;text-transform:uppercase;margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:5px;display:flex;gap:10px;align-items:baseline}
+.group h2 small{font:400 11px var(--f-mono);color:var(--muted);letter-spacing:0}
+.list{display:flex;flex-wrap:wrap;gap:6px}
+.list button{font:500 12px var(--f-mono);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:5px 9px;cursor:pointer}
+.list button small{color:var(--muted);font-weight:400;margin-left:6px}
+.list button:hover{border-color:var(--accent)}
+.list button[aria-current=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.list button[aria-current=true] small{color:inherit}
+.hint{color:var(--muted);font-size:12px;margin:10px 0 0}
+.sndname{color:var(--accent);text-transform:none;letter-spacing:0;min-width:10ch}
+.list button .s{color:var(--accent);margin-left:4px}
+.list button .m{color:var(--muted);margin-left:4px}
+.miss{margin:0;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink)}
+.miss b{font:500 12px var(--f-mono)}
+.list button[aria-current=true] .s{color:inherit}
+.bar button.sr{background:none;color:var(--accent);border:1px solid var(--line);min-width:0;padding:4px 10px}
+.bar button.sr:hover{border-color:var(--accent)}
+.bar button.sr.off{visibility:hidden}  /* keeps its place, so nothing in the bar moves */
+#pos{min-width:9ch;text-align:right}
+#spv{min-width:10ch}
+header nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 16px}
+header nav a{margin:0}
+header nav a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none}
+h1 #gamename{color:inherit}
+.pt .info{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;justify-content:flex-end}
+.sb{font:500 12px var(--f-mono);background:none;color:var(--accent);border:1px solid var(--line);border-radius:4px;padding:2px 8px;cursor:pointer}
+.sb:hover{border-color:var(--accent)}
+.sl{border-bottom:1px solid var(--line);padding:8px 14px;max-height:220px;overflow:auto}
+.sl ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px}
+.sl li{display:flex;align-items:center;gap:8px;font:400 12px var(--f-mono)}
+.sl li button{font:500 11px var(--f-mono);background:var(--accent);color:var(--accent-ink);border:0;border-radius:3px;padding:2px 7px;cursor:pointer;min-width:0}
+.sl li .t{color:var(--muted);background:none;border:0;padding:0;cursor:pointer;font:inherit;text-decoration:underline dotted}
+.sl li .n{color:var(--ink)}
+#cv{cursor:pointer}
+</style>
+<header><h1><span id="gamename">X-Wing</span> <span>Films</span></h1><div class="count" id="count"></div><nav id="nav"></nav></header>
+<div class="wrap">
+  <section class="player" aria-label="Player">
+    <div class="pt"><div><b id="ft">Choose a film</b></div><div class="info"><span id="fm"></span><button id="sb" class="sb" hidden aria-expanded="false" aria-controls="sl"></button></div></div>
+    <div id="sl" class="sl" hidden></div>
+    <div class="screen"><canvas id="cv" width="320" height="200" tabindex="0" aria-label="Film: click to play or pause"></canvas></div>
+    <div class="bar">
+      <button id="pp">Pause</button>
+      <input type="range" id="seek" min="0" max="0" value="0" aria-label="Position">
+      <output id="pos">0 / 0</output>
+      <label for="speed">Speed <input type="range" id="speed" min="1" max="40" step="0.1" value="9.8" title="The game plays films at 9.8 ticks per second"><output id="spv">9.8 t/s</output></label>
+      <button type="button" id="sr" class="sr off" title="Back to the speed the game plays this film at">Game speed</button>
+      <div class="opts">
+        <label for="loop"><input type="checkbox" id="loop" checked> Loop</label>
+        <label for="snd" title="Speech and effects"><input type="checkbox" id="snd" checked> Sound</label>
+        <label for="mus" id="musl" hidden title="Background music of the scene"><input type="checkbox" id="mus" checked> Music</label>
+        <label for="subt" id="subtl" hidden title="Spoken lines as text (narration is always shown, as in the game)"><input type="checkbox" id="subt" checked> Subtitles</label>
+        <button type="button" id="fs" class="sr" title="Full screen (F or double-click the picture; Esc to leave)">Full screen</button>
+        <output id="sndname" class="sndname"></output>
+      </div>
+    </div>
+    <p id="snote" class="miss" hidden>Not the game's speed: speech, effects and music keep their own tempo, so they drift out of step with the picture. “Game speed” sets it back.</p>
+    <p id="miss" class="miss" hidden></p>
+  </section>
+  <aside class="side">
+    <input type="search" id="q" placeholder="Search film or archive, e.g. ASSAULT, dfire" aria-label="Search">
+    <div id="lists"></div>
+    <p class="hint">Films are rebuilt from the scripts in the FILM entries. One tick is one script time step; the game plays 9.8 ticks per second, the speed is adjustable. Films marked <span class="sndname">♪</span> have sound: speech and digital effects. Effects the game only has as music data, and the background music each scene plays, come from an AdLib (OPL2) emulation. Subtitles are drawn in the game's own font; narration always shows, spoken lines can be switched off.</p>
+  </aside>
+</div>
+<script src="common.js"></script>
+<script src="opl.js"></script>
+<script src="imuse.js"></script>
+<script>
+(async () => {
+const info = await LFD.load('films/index.js', 'films/sequences.js', 'sounds.js', 'music.js', 'fonts.js');
+// two views of the same player: single films, or scene sequences (several films the game plays
+// in a row, with the music running on across them)
+const SCENES = LFD.params.get('view') === 'scenes';
+LFD.nav(SCENES ? 'scenes' : 'films', info);
+const INDEX = window.LFD_FILMS || [], SEQS = window.LFD_SEQUENCES || [];
+if (SCENES){
+  document.title = document.title.replace('Films', 'Scenes');
+  document.querySelector('h1 span:last-child').textContent = 'Scenes';
+  document.querySelector('#q').placeholder = 'Search scene or film, e.g. intro, battle';
+  document.querySelector('.side .hint').textContent = 'Scene sequences are the films the game plays in a row as one cutscene. The music runs on across the films where the game lets it, so a film can sound different here than on its own.';
+}
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let autoplay = !REDUCED;
+// Film speed as in the game. X-Wing advances one tick every 24 calls of its 236.25 Hz timer
+// routine: 9.84 ticks/s. TIE Fighter films carry their own rate (tps: 10.42 or 12.5 ticks/s,
+// tpsCh: changes at given ticks).
+const XW_FPS = 236.246 / 24;
+function gameRate(f){ return (f && f.tps) || XW_FPS; }
+function rateAt(f, t){ let r = gameRate(f); for (const [tk, v] of (f && f.tpsCh) || []) if (t >= tk) r = v; return r; }
+// seconds from tick 0 to tick t at the game's rates
+function tickTime(f, t){
+  let s = 0, r = gameRate(f), last = 0;
+  for (const [tk, v] of (f && f.tpsCh) || []){ if (tk >= t) break; s += (tk - last) / r; last = tk; r = v; }
+  return s + (t - last) / r;
+}
+// background music: a list of pieces (one per film; a scene sequence can have several)
+function musSegs(f){ return (f && (f.musSeq || (f.mus ? [f.mus] : []))) || []; }
+function segEnd(f, i){ const m = musSegs(f); return i + 1 < m.length ? m[i + 1].at : (f.ticks || frames.length); }
+let frames = [], framePal = [], cur = null, tick = 0, fps = XW_FPS, playing = true, last = 0, acc = 0;
+// current playback speed in ticks per second (the speed slider scales the game's own rate)
+function curRate(){ return fps * rateAt(cur, tick) / gameRate(cur); }
+window.FILMS = window.FILMS || {};
+function key(f){ return f.lfd + '/' + f.name; }
+function listScenes(){
+  const q = $('#q').value.toLowerCase(), box = $('#lists'); box.textContent = '';
+  const items = SEQS.filter(s => !q || (s.title + ' ' + s.films.join(' ')).toLowerCase().includes(q));
+  $('#count').textContent = items.length + ' of ' + SEQS.length + ' scene sequences';
+  if (!SEQS.length){ box.innerHTML = '<p class="empty">No scene sequences for this game yet.</p>'; return; }
+  const by = new Map();
+  items.forEach(s => { const g = s.group || 'Scenes'; if (!by.has(g)) by.set(g, []); by.get(g).push(s); });
+  for (const [gname, ss] of by){
+    const g = document.createElement('section'); g.className = 'group';
+    g.innerHTML = '<h2></h2><div class="list"></div>'; g.firstChild.textContent = gname;
+    ss.forEach(sq => {
+      const b = document.createElement('button'); b.dataset.k = 'SCENES/' + sq.key;
+      b.innerHTML = '<span></span><small>' + sq.films.length + ' films</small>'; b.firstChild.textContent = sq.title;
+      b.title = sq.films.join(' → ');
+      b.onclick = () => load(sq);
+      if (cur && cur.lfd === 'SCENES' && cur.key === sq.key) b.setAttribute('aria-current', 'true');
+      g.querySelector('.list').appendChild(b);
+    });
+    box.appendChild(g);
+  }
+}
+function list(){
+  if (SCENES) return listScenes();
+  const q = $('#q').value.toLowerCase();
+  const by = {};
+  INDEX.filter(f => !q || (f.name + ' ' + f.lfd).toLowerCase().includes(q)).forEach(f => (by[f.lfd] = by[f.lfd] || []).push(f));
+  $('#count').textContent = Object.values(by).reduce((a, b) => a + b.length, 0) + ' of ' + INDEX.length + ' films';
+  const box = $('#lists'); box.textContent = '';
+  if (!INDEX.length){ box.innerHTML = LFD.noData; return; }
+  for (const l of Object.keys(by).sort()){
+    const g = document.createElement('section'); g.className = 'group';
+    g.innerHTML = '<h2>' + l + '.LFD <small>' + by[l].length + ' films</small></h2><div class="list"></div>';
+    by[l].forEach(f => {
+      const b = document.createElement('button'); b.dataset.k = key(f);
+      b.innerHTML = '<span></span><small>' + f.ticks + '</small>' + (f.snd && f.snd.length ? '<span class="s" title="with sound">♪</span>' : '') + (f.missing && f.missing.length ? '<span class="m" title="pictures missing in the game data">!</span>' : ''); b.firstChild.textContent = f.name;
+      b.onclick = () => load(f);
+      if (cur && key(cur) === key(f)) b.setAttribute('aria-current', 'true');
+      g.querySelector('.list').appendChild(b);
+    });
+    box.appendChild(g);
+  }
+}
+async function inflate(b64){
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const ds = new DecompressionStream('deflate');
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+function loadScript(src){
+  return new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => err(new Error(src)); document.head.appendChild(s); });
+}
+// each click starts a new load; an older load that finishes later is dropped
+let loadSeq = 0;
+// the frames of a film (pictures and their palettes)
+async function filmFrames(f){
+  if (!window.FILMS[key(f)]) await LFD.loadScript('extracted/' + LFD.game + '/films/' + f.lfd + '/' + f.name + '.js');
+  const d = window.FILMS[key(f)];
+  const raw = await inflate(d.d);
+  const W = d.w, H = d.h, n = d.n, px = W * H, out = [], pals = [];
+  let p = 0, pal = null, prev = new Uint8Array(px);
+  for (let i = 0; i < n; i++){
+    if (raw[p] === 1){ pal = raw.subarray(p + 1, p + 769); p += 769; } else p++;
+    const cur_ = new Uint8Array(px), pl = pal;
+    for (let j = 0; j < px; j++) cur_[j] = raw[p + j] ^ prev[j];
+    p += px; prev = cur_;
+    const img = ctx.createImageData(W, H), o = img.data;
+    for (let j = 0; j < px; j++){ const c = cur_[j] * 3; o[j*4] = pl[c]; o[j*4+1] = pl[c+1]; o[j*4+2] = pl[c+2]; o[j*4+3] = 255; }
+    out.push(img); pals.push(pl);
+  }
+  return {frames: out, pals};
+}
+// a scene sequence as one film: frames in a row, sounds and subtitles moved to their place, the
+// rate of each film, and the music pieces (a film whose music continues adds its hooks and fades
+// to the piece that is already playing)
+async function buildSequence(sq){
+  // name = the sequence key, so caches (music) never mix two sequences
+  const V = {lfd: 'SCENES', name: sq.key, key: sq.key, films: sq.films.length, ticks: 0, actors: 0, snd: [], sub: [], missing: [], tpsCh: [], musSeq: []};
+  const fr = [], pals = [];
+  let off = 0;
+  for (let i = 0; i < sq.films.length; i++){
+    const f = INDEX.find(x => key(x) === sq.films[i]);
+    if (!f) continue;
+    const r = await filmFrames(f);
+    fr.push(...r.frames); pals.push(...r.pals);
+    if (off === 0) V.tps = gameRate(f); else V.tpsCh.push([off, gameRate(f)]);
+    for (const [tk, v] of f.tpsCh || []) V.tpsCh.push([off + tk, v]);
+    for (const e of f.snd || []){
+      const ne = [e[0] + off, e[1], e[2]];
+      if (e[3]) ne.push(e[3].map(x => [x[0] + off, ...x.slice(1)]));
+      V.snd.push(ne);
+    }
+    for (const l of f.sub || []) V.sub.push([l[0] + off, l[1] + off, ...l.slice(2)]);
+    V.missing.push(...(f.missing || [])); V.actors += f.actors || 0;
+    // music: 'continue' = the piece that plays goes on (the film adds its hooks and fades if it is
+    // the same piece); 'start' = the film's own music; an object = the piece the game starts here
+    let dir = (sq.music || [])[i] || 'start';
+    const last = V.musSeq[V.musSeq.length - 1];
+    const m = typeof dir === 'object' ? (dir = 'start', (sq.music || [])[i]) : f.mus;
+    if (dir === 'continue' && !last) dir = 'start';
+    const moved = mm => ({...mm, at: mm.at + off, hooks: mm.hooks.map(([a, b]) => [a + off, b]), fades: mm.fades.map(([a, ...rest]) => [a + off, ...rest])});
+    if (m && dir === 'continue' && last && last.p === m.p){
+      last.hooks.push(...m.hooks.map(([a, b]) => [a + off, b]));
+      last.fades.push(...m.fades.map(([a, ...rest]) => [a + off, ...rest]));
+    } else if (m && dir === 'start') V.musSeq.push(moved(m));
+    off += r.frames.length;
+  }
+  V.ticks = off; V.tps = V.tps || XW_FPS;
+  return {V, frames: fr, pals};
+}
+async function load(f){
+  const my = ++loadSeq;
+  playing = false; stopSounds();  // the previous film stops right away, not when the next is ready
+  $('#ft').textContent = f.name || f.title; $('#fm').textContent = 'Loading …';
+  try{
+    let r;
+    if (f.films){ r = await buildSequence(f); f = r.V; }
+    else r = await filmFrames(f);
+    if (my !== loadSeq) return;
+    frames = r.frames; framePal = r.pals;
+    const n = frames.length;
+    // decode the film's sounds before it starts, so the first ones are not late
+    await Promise.all((f.snd || []).map(e => soundBuffer(e[1])));
+    prepareMusic(f, n);
+    if (my !== loadSeq) return;
+    stopSounds(); $('#sndname').textContent = '';
+    fps = gameRate(f); $('#speed').value = fps.toFixed(1); $('#spv').textContent = fps.toFixed(1) + ' t/s';
+    $('#speed').title = 'The game plays this film at ' + fps.toFixed(1) + ' ticks per second';
+    cur = f; tick = 0; acc = 0; $('#seek').max = n - 1; playing = autoplay; $('#pp').textContent = playing ? 'Pause' : 'Play';
+    speedUi();  // after cur is set: compares with this film's own rate
+    $('#fm').textContent = f.lfd === 'SCENES' ? f.films + ' films · ' + n + ' ticks · ' + tickTime(f, n).toFixed(0) + ' s'
+      : f.lfd + '.LFD · ' + n + ' ticks · ' + f.actors + ' objects';
+    soundList(f);
+    const miss = f.missing || [];
+    $('#miss').hidden = !miss.length;
+    $('#musl').hidden = !musSegs(f).length;
+    $('#subtl').hidden = !(f.sub || []).some(l => l[7]);
+    if (miss.length) $('#miss').innerHTML = 'This film uses ' + (miss.length > 1 ? 'pictures' : 'a picture') +
+      ' that ' + (miss.length > 1 ? 'are' : 'is') + ' not in the game data: <b>' + miss.join(', ') +
+      '</b>. Those parts stay empty; the game probably never plays this film.';
+    document.querySelectorAll('.list button').forEach(b => b.toggleAttribute('aria-current', b.dataset.k === (f.lfd === 'SCENES' ? 'SCENES/' + f.key : key(f))));
+    draw();
+    if (playing) enter(0);
+  }catch(e){ $('#fm').textContent = 'Could not load: ' + e.message; }
+}
+// Sound through Web Audio: every recording is decoded once and kept, and each cue starts a cheap
+// buffer source. (One <audio> element per cue ran into the browser's limit on media players
+// after many film changes, and each element decoded its data again, which delayed the start.)
+let voices = [], soundGen = 0, actx = null;
+const SOUND_URI = {}, buffers = new Map();
+(window.LFD_SOUNDS || []).forEach(s => { if (s.u) SOUND_URI[s.f] = s.u; });
+function audio(){
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!actx && C) actx = new C();
+  if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+// effects that exist only as music data ('midi:<LFD>/<name>') are rendered through the AdLib emulation
+const MIDI = {};
+(window.LFD_MUSIC || []).forEach(m => { MIDI['midi:' + m.l + '/' + m.n] = m; });
+function soundBuffer(path){
+  const ac = audio(), uri = SOUND_URI[path];
+  if (path.startsWith('film-music:')) return buffers.get(path) || Promise.resolve(null);
+  if (ac && MIDI[path] && window.IMUSE){
+    if (!buffers.has(path)){
+      let b = null;
+      try { b = IMUSE.toBuffer(ac, IMUSE.b64(MIDI[path].a), {loops: 1000, maxSeconds: 40}); } catch (e) { console.error('AdLib ' + path + ': ' + e); }
+      buffers.set(path, Promise.resolve(b));
+    }
+    return buffers.get(path);
+  }
+  if (!ac || !uri) return Promise.resolve(null);
+  if (!buffers.has(path)){
+    const bin = atob(uri.slice(uri.indexOf(',') + 1)), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    buffers.set(path, ac.decodeAudioData(u.buffer).catch(() => null));
+  }
+  return buffers.get(path);
+}
+function stopSounds(){
+  soundGen++;  // cues still waiting for their buffer are dropped too
+  voices.forEach(v => { try{ v.stop ? v.stop() : v.pause(); }catch(e){} });
+  voices = [];
+}
+function enter(t){
+  // play the sounds of tick t (only during playback, not while seeking)
+  if (!cur) return;
+  musSegs(cur).forEach((m, i) => { if (t === m.at) startSeg(i, t); });
+  if (!$('#snd').checked) return;
+  for (const [st, path, name, ev] of cur.snd || []){
+    if (st !== t) continue;
+    $('#sndname').textContent = '♪ ' + name;
+    const gen = soundGen;
+    soundBuffer(path).then(buf => {
+      if (gen !== soundGen) return;
+      let v;
+      if (buf){
+        v = playWithEvents(buf, ev, st);
+      } else if (path.startsWith('midi:')) {
+        return;  // AdLib effect without Web Audio: cannot be played
+      } else {  // no Web Audio, or a sound that is only a file: fall back to an audio element
+        v = new Audio(SOUND_URI[path] || path); v.play().catch(() => {});
+      }
+      voices.push(v); v.onended = () => { voices = voices.filter(x => x !== v); };
+    });
+  }
+}
+// a sound with its volume, pan, fade and stop events (ticks of the film), volume and pan 0..127
+function playWithEvents(buf, ev, t0){
+  const src = actx.createBufferSource(); src.buffer = buf;
+  if (!ev || !ev.length){ src.connect(actx.destination); src.start(); return src; }
+  const g = actx.createGain(), pn = actx.createStereoPanner ? actx.createStereoPanner() : null;
+  src.connect(g); (pn ? g.connect(pn) : g).connect(actx.destination);
+  const now = actx.currentTime, rate = curRate();
+  src.start(now);  // before any stop() is scheduled
+  let lv = 1, pa = 0;
+  const panOf = x => Math.max(-1, Math.min(1, (x - 64) / 63));
+  for (const [tk, k, a, b] of ev){
+    const at = now + Math.max(0, tk - t0) / rate;
+    if (k === 'v'){ lv = a / 127; g.gain.setValueAtTime(lv, at); }
+    else if (k === 'f'){ g.gain.setValueAtTime(lv, at); lv = a / 127; if (b) g.gain.linearRampToValueAtTime(lv, at + b / 60); else g.gain.setValueAtTime(lv, at); }
+    else if (k === 'p' && pn){ pa = panOf(a); pn.pan.setValueAtTime(pa, at); }
+    else if (k === 'pf' && pn){ pn.pan.setValueAtTime(pa, at); pa = panOf(a); if (b) pn.pan.linearRampToValueAtTime(pa, at + b / 60); else pn.pan.setValueAtTime(pa, at); }
+    else if (k === 's') src.stop(at);
+  }
+  return src;
+}
+// the film's sound cues: a fold-out list under the title, each with a play button
+function soundList(f){
+  stopPreview();
+  const segs = musSegs(f);
+  const cues = segs.map((m, i) => [m.at, musicKey(f, i), '♫ ' + m.p.split('/').pop() + (m.measure > 1 ? ' (from measure ' + m.measure + ')' : m.beat > 1 ? ' (from beat ' + m.beat + ')' : '')])
+    .concat(f.snd || []).sort((a, b) => a[0] - b[0]);
+  const sb = $('#sb'), box = $('#sl');
+  sb.hidden = !cues.length;
+  const ns = cues.length - segs.length;
+  sb.textContent = [segs.length ? 'music' : '', ns ? ns + (ns === 1 ? ' sound' : ' sounds') : ''].filter(Boolean).join(' + ') + (box.hidden ? ' ▾' : ' ▴');
+  box.textContent = '';
+  if (!cues.length){ box.hidden = true; sb.setAttribute('aria-expanded', 'false'); return; }
+  const ol = document.createElement('ol');
+  cues.forEach(([t, path, name]) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<button type="button" title="Play this sound">▶</button><span class="n"></span><button type="button" class="t" title="Go to this point of the film"></button>';
+    li.querySelector('.n').textContent = name;
+    li.querySelector('.t').textContent = 'tick ' + t + ' · ' + tickTime(f, t).toFixed(1) + ' s';
+    const btn = li.querySelector('button');
+    btn.onclick = () => playSound(path, btn);
+    li.querySelector('.t').onclick = () => { playing = false; autoplay = false; stopSounds(); $('#pp').textContent = 'Play'; tick = Math.min(t, frames.length - 1); draw(); };
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+}
+$('#sb').onclick = () => {
+  const box = $('#sl'), open = box.hidden;
+  box.hidden = !open; $('#sb').setAttribute('aria-expanded', String(open));
+  $('#sb').textContent = $('#sb').textContent.replace(/[▾▴]$/, open ? '▴' : '▾');
+};
+// one preview at a time: a new one stops the previous, pressing the same button again stops it
+let preview = null;
+function stopPreview(){
+  if (!preview) return;
+  const pv = preview; preview = null;
+  try{ pv.v ? (pv.v.stop ? pv.v.stop() : pv.v.pause()) : 0; }catch(e){}
+  pv.btn.textContent = '▶'; pv.btn.title = 'Play this sound';
+}
+function playSound(path, btn){
+  const same = preview && preview.btn === btn;
+  stopPreview();
+  if (same) return;
+  const pv = preview = {btn, v: null};
+  btn.textContent = '■'; btn.title = 'Stop';
+  soundBuffer(path).then(buf => {
+    if (preview !== pv) return;
+    let v;
+    if (buf){ v = actx.createBufferSource(); v.buffer = buf; v.connect(actx.destination); v.start(); }
+    else if (path.startsWith('midi:')) { stopPreview(); return; }
+    else { v = new Audio(SOUND_URI[path] || path); v.play().catch(() => {}); }
+    pv.v = v;
+    v.onended = () => { if (preview === pv){ preview = null; btn.textContent = '▶'; btn.title = 'Play this sound'; } };
+  });
+}
+// ---- background music: the piece the scene plays, from its start beat, with the jump hooks the
+// scene sets at given frames (rendered once per film) and its volume fades
+const MUSIC_GAIN = 0.6;  // music below speech and effects
+function musicKey(f, i){ return 'film-music:' + key(f) + '#' + (i || 0); }
+function prepareMusic(f, n){
+  const ac = audio();
+  musSegs(f).forEach((m, i) => {
+    if (!ac || !window.IMUSE || !MIDI[m.p] || buffers.has(musicKey(f, i))) return;
+    const t0 = tickTime(f, m.at), end = tickTime(f, segEnd(f, i));
+    let b = null;
+    try {
+      b = IMUSE.toBuffer(ac, IMUSE.b64(MIDI[m.p].a), {loops: 1000, beat: m.beat, tick: m.tick, measure: m.measure, track: m.track,
+        maxSeconds: Math.max(1, end - t0 + 2),
+        hooks: m.hooks.map(([fr, v]) => ({t: Math.max(0, tickTime(f, fr) - t0), v}))});
+    } catch (e) { console.error('music of ' + f.name + ': ' + e); }
+    buffers.set(musicKey(f, i), Promise.resolve(b));
+  });
+}
+// volume (0..1) of a piece at time t (seconds after its start), and the fades still to come
+function fadePlan(f, m){
+  const t0 = tickTime(f, m.at);
+  return m.fades.map(([fr, vol, dur]) => ({t: Math.max(0, tickTime(f, fr) - t0), to: Math.min(1, vol / 127), d: dur / 60}))
+    .sort((a, b) => a.t - b.t);
+}
+function levelAt(plan, t){
+  let lv = 1;
+  for (const e of plan){
+    if (e.t > t) break;
+    const from = lv;
+    lv = (!e.d || t >= e.t + e.d) ? e.to : from + (e.to - from) * (t - e.t) / e.d;
+    if (t < e.t + e.d) break;
+  }
+  return lv;
+}
+// start the pieces that sound at tick fromTick (the others start at their own tick, in enter())
+function startMusic(fromTick){
+  musSegs(cur).forEach((m, i) => { if (fromTick >= m.at && fromTick < segEnd(cur, i)) startSeg(i, fromTick); });
+}
+function startSeg(i, fromTick){
+  const f = cur, m = musSegs(f)[i];
+  if (!m || !$('#mus').checked || !actx) return;
+  const t0 = tickTime(f, m.at), offset = tickTime(f, fromTick) - t0, stopAt = tickTime(f, segEnd(f, i)) - t0;
+  if (offset < 0) return;
+  const gen = soundGen;
+  soundBuffer(musicKey(f, i)).then(buf => {
+    if (!buf || gen !== soundGen || cur !== f || offset >= buf.duration) return;
+    const src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = buf; src.connect(g); g.connect(actx.destination);
+    const now = actx.currentTime, base = now - offset, plan = fadePlan(f, m);
+    g.gain.setValueAtTime(MUSIC_GAIN * levelAt(plan, offset), now);
+    for (const e of plan){
+      if (e.t + e.d <= offset) continue;
+      if (e.t > offset) g.gain.setValueAtTime(MUSIC_GAIN * levelAt(plan, e.t), base + e.t);
+      if (e.d) g.gain.linearRampToValueAtTime(MUSIC_GAIN * e.to, base + e.t + e.d);
+      else g.gain.setValueAtTime(MUSIC_GAIN * e.to, base + e.t);
+    }
+    src.start(now, offset);
+    // a piece that another one follows: fade it out over a second where the next one starts
+    if (i + 1 < musSegs(f).length && stopAt > offset){
+      g.gain.setValueAtTime(MUSIC_GAIN * levelAt(plan, stopAt), base + stopAt);
+      g.gain.linearRampToValueAtTime(0, base + stopAt + 1);
+      src.stop(base + stopAt + 1.05);
+    }
+    src.music = true;
+    voices.push(src); src.onended = () => { voices = voices.filter(x => x !== src); };
+  });
+}
+// ---- subtitles in the game's bitmap font (fonts.js); entry: [start, end, text, x, y, colour,
+// mode, spoken, centred]; mode 'xw' / 'tie0' / 'tie1' = narration fading through the grey ramp
+const FONTS = (window.LFD_FONTS || {}).fonts || {}, SUBFONT = FONTS[(window.LFD_FONTS || {}).sub];
+if (SUBFONT) SUBFONT.bytes = Uint8Array.from(atob(SUBFONT.g), c => c.charCodeAt(0));
+// the width table holds the glyph width only; characters are set 1 pixel apart
+function textWidth(f, s){ let w = 0; for (const ch of s){ const i = ch.charCodeAt(0) - f.first; if (i >= 0 && i < f.count) w += f.w[i] + 1; } return Math.max(0, w - 1); }
+function drawText(f, s, x, y, rgb){
+  ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
+  const size = f.h * f.bpr;
+  for (const ch of s){
+    const i = ch.charCodeAt(0) - f.first;
+    if (i < 0 || i >= f.count) continue;
+    for (let r = 0; r < f.h; r++) for (let c = 0; c < f.w[i]; c++)
+      if (f.bytes[i * size + r * f.bpr + (c >> 3)] & (0x80 >> (c & 7))) ctx.fillRect(x + c, y + r, 1, 1);
+    x += f.w[i] + 1;
+  }
+}
+function subColour(l, t){
+  const [start, end, , , , col, mode] = l;
+  if (mode === 'xw') return end - t < 8 ? Math.max(16, (end - t + 4) * 4) : Math.min(16 + 2 * (t - start), 47);
+  if (mode === 'tie0') return 16 + Math.min(t - start, end - t, 15);
+  if (mode === 'tie1') return 16 + Math.min(2 * (t - start), 2 * (end - t), 15);
+  return col;
+}
+function drawSubtitles(){
+  if (!SUBFONT || !cur || !cur.sub) return;
+  const t = tick, pal = framePal[t], tie = LFD.game === 'tie';
+  for (const l of cur.sub){
+    const [start, end, text, x, y, , mode, spoken, centred] = l;
+    if (t < start || (tie ? t >= end : t > end)) continue;
+    if (spoken && !$('#subt').checked) continue;
+    const c = subColour(l, t), w = textWidth(SUBFONT, text);
+    const px = mode === 'xw' ? 160 - (w >> 1) : centred ? 160 + x - (w >> 1) : x;
+    drawText(SUBFONT, text, px, y, pal ? [pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]] : [255, 255, 255]);
+  }
+}
+function draw(){
+  if (!frames.length) return;
+  ctx.putImageData(frames[tick], 0, 0);
+  drawSubtitles();
+  $('#seek').value = tick; $('#pos').textContent = (tick + 1) + ' / ' + frames.length;
+}
+function loop(t){
+  if (playing && frames.length){
+    acc += t - last;
+    const step = 1000 / curRate();
+    while (acc >= step){
+      acc -= step;
+      if (tick < frames.length - 1){ tick++; enter(tick); }
+      else if ($('#loop').checked){ tick = 0; stopSounds(); enter(0); }
+      else { playing = false; $('#pp').textContent = 'Play'; }
+    }
+    draw();
+  }
+  last = t; requestAnimationFrame(loop);
+}
+$('#pp').onclick = () => {
+  if (!frames.length) return;
+  if (!playing && tick >= frames.length - 1) tick = 0;  // at the end: start again
+  playing = !playing; autoplay = playing; $('#pp').textContent = playing ? 'Pause' : 'Play';
+  if (!playing) stopSounds();
+  else startMusic(tick);
+};
+// the film picture itself toggles play / pause (mouse, or Space / Enter when focused)
+$('#cv').onclick = () => $('#pp').click();
+// full screen for the picture (subtitles are drawn into it, so they stay)
+function toggleFull(){
+  const el = document.querySelector('.screen');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+}
+$('#fs').onclick = toggleFull;
+$('#cv').ondblclick = toggleFull;
+document.addEventListener('keydown', e => {
+  if ((e.key === 'f' || e.key === 'F') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) toggleFull();
+});
+$('#cv').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); $('#pp').click(); } };
+$('#seek').oninput = e => { playing = false; autoplay = false; stopSounds(); $('#pp').textContent = 'Play'; tick = +e.target.value; draw(); };
+// stop only the music, or only speech and effects
+function stopKind(music){
+  voices = voices.filter(v => {
+    if (!!v.music !== music) return true;
+    try{ v.stop ? v.stop() : v.pause(); }catch(e){}
+    return false;
+  });
+}
+$('#snd').onchange = e => { if (!e.target.checked){ stopKind(false); $('#sndname').textContent = ''; } };
+$('#subt').onchange = () => draw();
+$('#mus').onchange = e => {
+  if (!e.target.checked) stopKind(true);
+  else if (playing && cur) startMusic(tick);
+};
+// speed: the slider, a button back to the game's rate, and a note while they differ
+function speedUi(){
+  const off = Math.abs(fps - gameRate(cur)) > 1e-6;
+  $('#sr').classList.toggle('off', !off); $('#sr').tabIndex = off ? 0 : -1; $('#snote').hidden = !off;
+}
+function setSpeed(v){
+  const g = gameRate(cur);
+  fps = Math.abs(v - g) < 0.05 ? g : v;  // the game's rate exactly when the slider is on it
+  $('#speed').value = v.toFixed(1); $('#spv').textContent = v.toFixed(1) + ' t/s';
+  speedUi();
+}
+$('#speed').oninput = e => setSpeed(+e.target.value);
+$('#sr').onclick = () => {
+  setSpeed(gameRate(cur));
+  // restart the sound from here, so it is in step again
+  if (playing){ stopSounds(); if (cur) startMusic(tick); }
+};
+$('#q').oninput = list;
+list();
+requestAnimationFrame(t => { last = t; loop(t); });
+if (!INDEX.length) $('#ft').textContent = 'No data';
+const want = LFD.params.get(SCENES ? 'scene' : 'film');
+const first = SCENES ? (SEQS.find(s => s.key === want) || SEQS[0]) : (INDEX.find(f => f.name === want) || INDEX[0]);
+if (first) load(first);
+// Enter opens a film and plays it, Enter again or Space pauses / plays
+LFD.keynav({items: '.list button', open: el => { autoplay = true; el.click(); }, play: () => $('#pp').click()});
+})();
+</script>

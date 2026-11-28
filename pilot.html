@@ -1,0 +1,346 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilot</title>
+<style>
+/* Layout: header, a file bar (open, download, notes), then the pilot record in sections. */
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --ink:#15202b; --muted:#566574; --line:#cfd6de;
+  --accent:#b45a00; --accent-ink:#ffffff; --warn:#9a3412; --warnbg:#fff1e6; --chg:#fff7d6;
+  --f-head:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; --warn:#ffb38a; --warnbg:#2a1810; --chg:#2c2610; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; --warn:#ffb38a; --warnbg:#2a1810; --chg:#2c2610; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);margin:0}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 22px/1.1 var(--f-head);letter-spacing:.04em;text-transform:uppercase;margin:0}
+h1 span{color:var(--accent)}
+h1 #gamename{color:inherit}
+header nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 16px}
+header nav a{font:500 12px var(--f-mono);color:var(--accent)}
+header nav a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none}
+main{padding:16px;max-width:1100px}
+.bar{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.bar button,.bar label.file{font:500 12px var(--f-mono);background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;padding:7px 12px;cursor:pointer}
+.bar button.sec{background:none;color:var(--accent);border:1px solid var(--line)}
+.bar button:disabled{opacity:.4;cursor:default}
+.bar input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.bar .info{font:400 12px var(--f-mono);color:var(--muted)}
+.drop{border:2px dashed var(--line);border-radius:6px;padding:28px;text-align:center;color:var(--muted);margin-top:14px}
+.drop.over{border-color:var(--accent);color:var(--ink)}
+.notes{margin:12px 0 0;padding:10px 14px;background:var(--warnbg);color:var(--warn);border-radius:6px;font-size:13px}
+.notes ul{margin:4px 0 0;padding-left:18px}
+details.sec{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-top:14px}
+details.sec>summary{font:600 13px var(--f-head);letter-spacing:.12em;text-transform:uppercase;padding:10px 14px;cursor:pointer}
+.body{padding:4px 14px 14px;overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 18px}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld>span{font:500 11px var(--f-mono);letter-spacing:.04em;color:var(--muted)}
+.fld small{color:var(--muted);font-size:11px}
+input[type=number],select{font:13px var(--f-mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;width:100%;min-width:0}
+input[type=number]{max-width:150px}
+table input[type=number]{width:96px}
+.chg{background:var(--chg)!important;border-color:var(--accent)!important}
+table{border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:middle}
+th{font:500 11px var(--f-mono);color:var(--muted);letter-spacing:.04em}
+td.n{font:400 11px var(--f-mono);color:var(--muted)}
+h4{font:600 13px var(--f-head);margin:16px 0 6px}
+.hint{color:var(--muted);font-size:12px;max-width:80ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+<header><h1><span id="gamename">X-Wing</span> <span>Pilot</span></h1><nav id="nav"></nav></header>
+<main>
+  <div class="bar">
+    <label class="file" for="file">Open pilot file …</label><input type="file" id="file" accept=".plt,.tfr,.PLT,.TFR">
+    <button type="button" id="dl" disabled>Download edited file</button>
+    <button type="button" id="reset" class="sec" disabled>Undo all changes</button>
+    <label id="bkl" hidden title="TIE Fighter files hold a backup copy of the pilot (the game's Backup / Restore)"><input type="checkbox" id="bk"> also write the backup copy</label>
+    <span class="info" id="info">X-Wing pilots are <b>.PLT</b> files, TIE Fighter pilots <b>.TFR</b> files, in the game folder.</span>
+  </div>
+  <div class="drop" id="drop">Drop a pilot file here, or use “Open pilot file”. The file stays on this computer; the edited version is downloaded as a new file, the original is not changed.</div>
+  <div id="notes"></div>
+  <div id="out"></div>
+  <p class="hint">Neither game checks a pilot file for consistency or a checksum; it only needs the exact size, which the page keeps. Bytes whose meaning is not known are kept unchanged. Keep a copy of the original file. Derived values (skill, totals, tour or battle progress) are best left alone; the notes above point out values that do not fit together.</p>
+</main>
+<script src="common.js"></script>
+<script>
+(async () => {
+const info = await LFD.load('pilot.js');
+LFD.nav('pilot', info);
+const $ = s => document.querySelector(s);
+const other = LFD.game === 'tie' ? 'xwing' : 'tie';
+await LFD.loadScript('extracted/' + other + '/pilot.js').catch(() => {});
+const NAMES = window.LFD_PILOT || {};
+
+// ---- file formats (X-Wing .PLT: one record of 0x6AA bytes; TIE Fighter .TFR: two records of
+// 0x788 bytes, the current pilot and a backup). Field: [key, offset, type, dims, label, section, kind]
+// kind: 'status' | 'rank' | 'diff' | 'so' | 'kal' | 'bool' | 'ro' (derived) | '' (number)
+const FMT = {
+  xwing: {size: 0x6AA, rec: 0x6AA, fields: [
+    ['status', 0x002, 'u8', [], 'Status', 'pilot', 'status'],
+    ['rank', 0x003, 'u8', [], 'Rank', 'pilot', 'rank'],
+    ['score', 0x004, 'u32', [], 'Tour of Duty score', 'pilot', ''],
+    ['skill', 0x008, 'u16', [], 'Skill (derived from the score)', 'pilot', 'ro'],
+    ['kalidor', 0x011, 'u8', [], 'Kalidor Crescent', 'pilot', 'kal'],
+    ['tourMedal', 0x00A, 'u8', [6], 'Tour medal', 'tours', 'bool'],
+    ['tourCurrent', 0x280, 'u8', [], 'Current tour (0 = Tour I)', 'tours', ''],
+    ['tourOperation', 0x283, 'u8', [], 'Current operation (0-based)', 'tours', ''],
+    ['tourMission', 0x282, 'u8', [], 'Current mission slot', 'tours', ''],
+    ['tourNextA', 0x287, 'u8', [], 'Next mission A', 'tours', ''],
+    ['tourNextB', 0x288, 'u8', [], 'Next mission B (255 = none)', 'tours', ''],
+    ['tourFlights', 0x281, 'u8', [], 'Tour missions flown (uncertain)', 'tours', ''],
+    ['tourStatus', 0x2E0, 'u8', [8], 'Tour status', 'tours', 'tstat'],
+    ['tourOpsDone', 0x2F0, 'u8', [8], 'Operations done', 'tours', ''],
+    ['tourLastMission', 0x2E8, 'u8', [8], 'Last mission completed (255 = none)', 'tours', ''],
+    ['tourScore', 0x2F8, 'u32', [8, 25], 'Best score', 'tours', ''],
+    ['trainingScore', 0x022, 'u32', [5], 'Best score', 'training', ''],
+    ['trainingLevel', 0x085, 'u8', [5], 'Highest level', 'training', ''],
+    ['histScore', 0x0A0, 'u32', [6, 16], 'Best score', 'hist', ''],
+    ['histPatch', 0x220, 'u8', [6, 16], 'Battle patch', 'hist', 'bool'],
+    ['histCraft', 0x09E, 'u8', [], 'Selected row', 'hist', ''],
+    ['histMission', 0x09F, 'u8', [], 'Selected mission', 'hist', ''],
+    ['kills', 0x630, 'u16', [], 'Kills', 'stats', ''],
+    ['captures', 0x632, 'u16', [], 'Captures', 'stats', ''],
+    ['kills2', 0x634, 'u16', [], 'Second kill counter (uncertain)', 'stats', ''],
+    ['laserFired', 0x696, 'u32', [], 'Laser shots fired', 'stats', ''],
+    ['laserHits', 0x69A, 'u32', [], 'Laser hits', 'stats', ''],
+    ['laserHits2', 0x69E, 'u32', [], 'Third laser counter (uncertain)', 'stats', ''],
+    ['warheadsFired', 0x6A2, 'u16', [], 'Warheads fired', 'stats', ''],
+    ['warheadHits', 0x6A4, 'u16', [], 'Warhead hits', 'stats', ''],
+    ['warheadHits2', 0x6A6, 'u16', [], 'Third warhead counter (uncertain)', 'stats', ''],
+    ['craftLost', 0x6A8, 'u16', [], 'Craft lost', 'stats', ''],
+    ['killsByType', 0x636, 'u16', [24], 'Kills by craft type', 'stats', ''],
+    ['capturesByType', 0x666, 'u16', [24], 'Captures by craft type', 'stats', ''],
+  ]},
+  tie: {size: 0xF10, rec: 0x788, fields: [
+    ['status', 0x001, 'u8', [], 'Status', 'pilot', 'status'],
+    ['rank', 0x002, 'u8', [], 'Rank', 'pilot', 'rank'],
+    ['difficulty', 0x003, 'u8', [], 'Difficulty', 'pilot', 'diff'],
+    ['score', 0x004, 'u32', [], 'Score', 'pilot', ''],
+    ['skill', 0x008, 'u16', [], 'Skill (derived from the score)', 'pilot', 'ro'],
+    ['secretOrder', 0x00A, 'u8', [], 'Secret Order', 'pilot', 'so'],
+    ['secretCount', 0x00C, 'u16', [], 'Secret objectives completed', 'pilot', ''],
+    ['secretScore', 0x00E, 'u32', [], 'Secret Order score', 'pilot', ''],
+    ['battleCurrent', 0x268, 'u8', [], 'Current battle (0 = Battle One)', 'tours', ''],
+    ['battleStatus', 0x269, 'u8', [20], 'Battle status', 'tours', 'tstat'],
+    ['battleMission', 0x27D, 'u8', [20], 'Missions done', 'tours', ''],
+    ['battleSecretBits', 0x391, 'u8', [20], 'Secret objectives (bit per mission)', 'tours', ''],
+    ['battleBonusBits', 0x3A5, 'u8', [20], 'Bonus objectives (bit per mission)', 'tours', ''],
+    ['battleScore', 0x3DA, 'u32', [20, 8], 'Best score', 'tours', ''],
+    ['trainingCraft', 0x01C, 'u8', [], 'Selected craft', 'training', ''],
+    ['trainingLevel', 0x01D, 'u8', [12], 'Current level', 'training', ''],
+    ['trainingScore', 0x02A, 'u32', [12], 'High score', 'training', ''],
+    ['trainingMaxLevel', 0x05A, 'u8', [12], 'Highest level', 'training', ''],
+    ['combatCraft', 0x066, 'u8', [], 'Selected craft', 'hist', ''],
+    ['combatScore', 0x088, 'u32', [12, 8], 'High score', 'hist', ''],
+    ['combatDone', 0x208, 'u8', [12, 8], 'Completed', 'hist', 'bool'],
+    ['kills', 0x65A, 'u16', [], 'Kills', 'stats', ''],
+    ['captures', 0x65C, 'u16', [], 'Captures', 'stats', ''],
+    ['laserFired', 0x774, 'u32', [], 'Laser shots fired', 'stats', ''],
+    ['laserHits', 0x778, 'u32', [], 'Laser hits', 'stats', ''],
+    ['warheadsFired', 0x780, 'u16', [], 'Warheads fired', 'stats', ''],
+    ['warheadHits', 0x782, 'u16', [], 'Warhead hits', 'stats', ''],
+    ['craftLost', 0x786, 'u16', [], 'Craft lost', 'stats', ''],
+    ['killsByType', 0x660, 'u16', [69], 'Kills by craft type', 'stats', ''],
+    ['capturesByType', 0x6EA, 'u16', [69], 'Captures by craft type', 'stats', ''],
+  ]},
+};
+const SIZE = {u8: 1, u16: 2, u32: 4}, MAX = {u8: 255, u16: 65535, u32: 4294967295};
+const count = d => d.reduce((a, b) => a * b, 1);
+
+let game = null, orig = null, fname = '', val = {}, start = {};
+function rd(dv, off, t){ return t === 'u8' ? dv.getUint8(off) : t === 'u16' ? dv.getUint16(off, true) : dv.getUint32(off, true); }
+function wr(dv, off, t, v){ t === 'u8' ? dv.setUint8(off, v) : t === 'u16' ? dv.setUint16(off, v, true) : dv.setUint32(off, v, true); }
+function parse(bytes){
+  const dv = new DataView(bytes.buffer), out = {};
+  for (const [k, off, t, dims] of FMT[game].fields){
+    const n = count(dims), a = [];
+    for (let i = 0; i < n; i++) a.push(rd(dv, off + i * SIZE[t], t));
+    out[k] = dims.length ? a : a[0];
+  }
+  return out;
+}
+function build(){
+  const b = new Uint8Array(orig), dv = new DataView(b.buffer);
+  for (const [k, off, t, dims] of FMT[game].fields){
+    const a = dims.length ? val[k] : [val[k]];
+    a.forEach((v, i) => wr(dv, off + i * SIZE[t], t, v));
+  }
+  if (game === 'tie' && $('#bk').checked) b.copyWithin(FMT.tie.rec, 0, FMT.tie.rec);  // like the game's Backup
+  return b;
+}
+
+// ---- names from the game (pilot.js)
+const N = () => NAMES[game] || {};
+const STATUS = ['Alive', 'Captured', 'Killed'];
+const TSTAT = ['not started', 'in progress', 'pilot lost', 'completed'];
+function missionGroups(prefix){ return (N().missions || []).filter(g => g.group.startsWith(prefix)); }
+function enumOf(kind){
+  const n = N();
+  if (kind === 'status') return STATUS;
+  if (kind === 'tstat') return TSTAT;
+  if (kind === 'rank') return n.ranks_long || n.ranks || [];
+  if (kind === 'diff') return n.difficulty || ['Easy', 'Medium', 'Hard'];
+  if (kind === 'so') return (n.secret_order || []).map((s, i) => i + ': ' + s.replace(/^You are (a |in the |the )?/, '').replace(/ (of|in) ?$/, ''));
+  if (kind === 'kal'){ const c = n.medal_case || [], i = c.indexOf('The Kalidor Crescent'); return ['none', 'Kalidor Crescent'].concat(i >= 0 ? c.slice(i + 1, i + 6) : ['2', '3', '4', '5', '6']); }
+  return null;
+}
+
+// ---- editors
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function fieldDef(k){ return FMT[game].fields.find(f => f[0] === k); }
+function editor(k, i){
+  const [, , t, dims, , , kind] = fieldDef(k), v = dims.length ? val[k][i] : val[k];
+  const at = ' data-k="' + k + '"' + (i !== undefined ? ' data-i="' + i + '"' : '');
+  if (kind === 'bool') return '<input type="checkbox"' + at + (v ? ' checked' : '') + '>';
+  const en = enumOf(kind);
+  if (en){
+    const opts = en.map((s, j) => '<option value="' + j + '"' + (j === v ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    return '<select' + at + '>' + opts + (v >= en.length ? '<option value="' + v + '" selected>' + v + '</option>' : '') + '</select>';
+  }
+  return '<input type="number" min="0" max="' + MAX[t] + '" step="1" value="' + v + '"' + at + (kind === 'ro' ? ' title="Derived by the game from the score"' : '') + '>';
+}
+function fld(k){
+  const f = fieldDef(k);
+  return '<label class="fld"><span>' + esc(f[4]) + '</span>' + editor(k) + '</label>';
+}
+function grid(keys){ return '<div class="grid">' + keys.map(fld).join('') + '</div>'; }
+function section(title, html, open){ return '<details class="sec"' + (open ? ' open' : '') + '><summary>' + esc(title) + '</summary><div class="body">' + html + '</div></details>'; }
+
+function render(){
+  const g = FMT[game], s = k => g.fields.filter(f => f[5] === k && !f[3].length).map(f => f[0]);
+  let h = section('Pilot', grid(s('pilot')), true);
+  if (game === 'xwing'){
+    // tours: one table per tour (mission names from the mission lists)
+    const tours = missionGroups('Tour');
+    let t = grid(s('tours'));
+    tours.forEach((tg, ti) => {
+      t += '<h4>' + esc(tg.group) + '</h4><div class="grid">' +
+        '<label class="fld"><span>Status</span>' + editor('tourStatus', ti) + '</label>' +
+        '<label class="fld"><span>Operations done (of ' + (tg.titles.length) + ' missions)</span>' + editor('tourOpsDone', ti) + '</label>' +
+        '<label class="fld"><span>Last mission completed (255 = none)</span>' + editor('tourLastMission', ti) + '</label>' +
+        '<label class="fld"><span>Tour medal</span>' + editor('tourMedal', ti) + '</label></div>' +
+        '<table><tr><th>#</th><th>Mission</th><th>Best score</th></tr>' +
+        tg.titles.map((m, mi) => '<tr><td class="n">' + (mi + 1) + '</td><td>' + esc(m) + '</td><td>' + editor('tourScore', ti * 25 + mi) + '</td></tr>').join('') + '</table>';
+    });
+    h += section('Tours of Duty', t, true);
+    const craft = ['', 'X-Wing', 'Y-Wing', 'A-Wing', 'B-Wing'];
+    h += section('Training (Proving Grounds)', '<table><tr><th>Craft</th><th>Best score</th><th>Highest level</th></tr>' +
+      [1, 2, 3, 4].map(c => '<tr><td>' + craft[c] + '</td><td>' + editor('trainingScore', c) + '</td><td>' + editor('trainingLevel', c) + '</td></tr>').join('') + '</table>');
+    let hs = grid(s('hist'));
+    missionGroups('Historical').forEach((hg, r) => {
+      hs += '<h4>' + esc(hg.group) + '</h4><table><tr><th>#</th><th>Mission</th><th>Best score</th><th>Patch</th></tr>' +
+        hg.titles.map((m, mi) => '<tr><td class="n">' + (mi + 1) + '</td><td>' + esc(m) + '</td><td>' + editor('histScore', r * 16 + mi) + '</td><td>' + editor('histPatch', r * 16 + mi) + '</td></tr>').join('') + '</table>';
+    });
+    h += section('Historical missions', hs);
+  } else {
+    const battles = missionGroups('Battle');
+    let t = grid(s('tours'));
+    battles.forEach((bg, bi) => {
+      t += '<h4>' + esc(bg.group) + '</h4><div class="grid">' +
+        '<label class="fld"><span>Status</span>' + editor('battleStatus', bi) + '</label>' +
+        '<label class="fld"><span>Missions done (of ' + bg.titles.length + ')</span>' + editor('battleMission', bi) + '</label></div>' +
+        '<table><tr><th>#</th><th>Mission</th><th>Best score</th><th>Secret</th><th>Bonus</th></tr>' +
+        bg.titles.map((m, mi) => '<tr><td class="n">' + (mi + 1) + '</td><td>' + esc(m) + '</td><td>' + editor('battleScore', bi * 8 + mi) +
+          '</td><td><input type="checkbox" data-bit="battleSecretBits" data-i="' + bi + '" data-b="' + mi + '"' + (val.battleSecretBits[bi] >> mi & 1 ? ' checked' : '') + '></td>' +
+          '<td><input type="checkbox" data-bit="battleBonusBits" data-i="' + bi + '" data-b="' + mi + '"' + (val.battleBonusBits[bi] >> mi & 1 ? ' checked' : '') + '></td></tr>').join('') + '</table>';
+    });
+    h += section('Battles', t, true);
+    h += section('Training', grid(s('training')) + '<table><tr><th>Craft slot</th><th>High score</th><th>Highest level</th><th>Current level</th></tr>' +
+      Array.from({length: 12}, (_, c) => '<tr><td class="n">' + (c + 1) + '</td><td>' + editor('trainingScore', c) + '</td><td>' + editor('trainingMaxLevel', c) + '</td><td>' + editor('trainingLevel', c) + '</td></tr>').join('') +
+      '</table><p class="hint">The game stores twelve craft slots; which slot is which craft is not known yet. A highest level of 4 or more earns the training certificate.</p>');
+    let cs = grid(s('hist'));
+    cs += '<table><tr><th>Craft slot</th>' + Array.from({length: 8}, (_, m) => '<th>Mission ' + (m + 1) + '</th>').join('') + '</tr>' +
+      Array.from({length: 12}, (_, c) => '<tr><td class="n">' + (c + 1) + '</td>' + Array.from({length: 8}, (_, m) =>
+        '<td>' + editor('combatScore', c * 8 + m) + ' ' + editor('combatDone', c * 8 + m) + '</td>').join('') + '</tr>').join('') +
+      '</table><p class="hint">Score and “completed” per craft slot and mission. Combat chamber groups in this game: ' +
+      esc(missionGroups('Combat').map(g => g.group.replace('Combat Chamber: ', '')).join(', ')) + '.</p>';
+    h += section('Combat chamber', cs);
+  }
+  const byType = k => '<table><tr>' + val[k].map((v, i) => (i && i % 8 === 0 ? '</tr><tr>' : '') + '<td class="n">' + (i + 1) + '</td><td>' + editor(k, i) + '</td>').join('') + '</tr></table>';
+  h += section('Statistics', grid(s('stats')) + '<h4>Kills by craft type</h4>' + byType('killsByType') + '<h4>Captures by craft type</h4>' + byType('capturesByType') +
+    '<p class="hint">Craft type numbers as the game counts them; their names are not known for certain yet.</p>');
+  $('#out').innerHTML = h;
+  marks(); notes();
+}
+
+// ---- consistency notes (the game itself checks nothing)
+function notes(){
+  const w = [], v = val, n = N();
+  if (v.laserHits > v.laserFired) w.push('Laser hits are more than shots fired' + (game === 'tie' ? ' — with no shots fired the game’s record screen divides by zero.' : '.'));
+  if (v.warheadHits > v.warheadsFired) w.push('Warhead hits are more than warheads fired.');
+  const sumCap = v.capturesByType.reduce((a, b) => a + b, 0);
+  if (sumCap !== v.captures) w.push('Captures (' + v.captures + ') differ from the sum by craft type (' + sumCap + ').');
+  const th = [0, 20000, 50000, 100000, 250000, 500000];
+  if (game === 'xwing' && v.rank < 5 && v.score > th[v.rank + 1]) w.push('The score is above the next rank’s threshold; the game promotes after the next successful tour mission.');
+  if (game === 'xwing') missionGroups('Tour').forEach((g, i) => {
+    if (v.tourStatus[i] === 3 && v.tourOpsDone[i] < g.titles.length) w.push(g.group + ': completed, but fewer operations done than the tour has.');
+    if (v.tourOpsDone[i] > g.titles.length) w.push(g.group + ': more operations done than the tour has.');
+  });
+  if (game === 'tie') missionGroups('Battle').forEach((g, i) => {
+    if (v.battleMission[i] > g.titles.length) w.push(g.group + ': more missions done than the battle has.');
+    if (v.battleStatus[i] === 3 && v.battleMission[i] < g.titles.length) w.push(g.group + ': completed, but fewer missions done than the battle has.');
+  });
+  $('#notes').innerHTML = w.length ? '<div class="notes"><b>Notes</b><ul>' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
+}
+// highlight edited inputs and enable the buttons
+function marks(){
+  let c = 0;
+  document.querySelectorAll('#out [data-k],#out [data-bit]').forEach(el => {
+    const k = el.dataset.k || el.dataset.bit, i = el.dataset.i !== undefined ? +el.dataset.i : undefined;
+    const cur = i === undefined ? val[k] : val[k][i], st = i === undefined ? start[k] : start[k][i];
+    const ch = el.dataset.bit ? ((cur ^ st) >> +el.dataset.b & 1) : cur !== st;
+    el.classList.toggle('chg', !!ch); if (ch) c++;
+  });
+  $('#dl').disabled = !orig; $('#reset').disabled = !c;
+  $('#info').textContent = fname + ' · ' + (game === 'xwing' ? 'X-Wing' : 'TIE Fighter') + ' pilot · ' + (c ? c + (c === 1 ? ' change' : ' changes') : 'no changes');
+}
+$('#out').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.bit){
+    const k = el.dataset.bit, i = +el.dataset.i, b = +el.dataset.b;
+    val[k][i] = el.checked ? val[k][i] | (1 << b) : val[k][i] & ~(1 << b);
+  } else if (el.dataset.k){
+    const f = fieldDef(el.dataset.k), i = el.dataset.i !== undefined ? +el.dataset.i : undefined;
+    let x = el.type === 'checkbox' ? (el.checked ? 1 : 0) : Math.round(+el.value);
+    if (!Number.isFinite(x) || x < 0) x = 0;
+    x = Math.min(x, MAX[f[2]]);
+    if (i === undefined) val[f[0]] = x; else val[f[0]][i] = x;
+  }
+  marks(); notes();
+});
+
+// ---- open, download, reset
+function open(file){
+  const r = new FileReader();
+  r.onload = () => {
+    const b = new Uint8Array(r.result);
+    const g = b.length === FMT.xwing.size ? 'xwing' : b.length === FMT.tie.size ? 'tie' : null;
+    if (!g){ $('#info').textContent = file.name + ': not a pilot file (' + b.length + ' bytes; X-Wing pilots have 1706, TIE Fighter pilots 3856).'; return; }
+    if (!NAMES[g]) $('#info').textContent = 'Names for ' + g + ' are missing: extract that game first.';
+    game = g; orig = b; fname = file.name; val = parse(b); start = JSON.parse(JSON.stringify(val));
+    $('#bkl').hidden = g !== 'tie'; $('#drop').hidden = true;
+    render();
+  };
+  r.readAsArrayBuffer(file);
+}
+$('#file').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+document.addEventListener('dragleave', () => drop.classList.remove('over'));
+document.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+$('#dl').onclick = () => {
+  const url = URL.createObjectURL(new Blob([build()], {type: 'application/octet-stream'}));
+  const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+$('#reset').onclick = () => { val = JSON.parse(JSON.stringify(start)); render(); };
+})().catch(e => console.error('pilot.html: ' + (e && e.stack || e)));
+</script>

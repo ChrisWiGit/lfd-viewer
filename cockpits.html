@@ -1,0 +1,159 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cockpits</title>
+<style>
+/* Layout: header with the four parts; Cockpits = craft buttons, a large view and the view
+   directions below; the other parts are galleries grouped by file or name. */
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --ink:#15202b; --muted:#566574; --line:#cfd6de;
+  --accent:#b45a00; --accent-ink:#ffffff;
+  --f-head:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);margin:0}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px;display:grid;gap:12px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 22px/1.1 var(--f-head);letter-spacing:.04em;text-transform:uppercase;margin:0}
+h1 span{color:var(--accent)}
+h1 #gamename{color:inherit}
+.count{font:400 12px var(--f-mono);color:var(--muted)}
+nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 16px}
+nav a{font:500 12px var(--f-mono);color:var(--accent)}
+nav a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:4px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{font:500 12px var(--f-mono);background:var(--bg);color:var(--muted);border:0;padding:7px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+main{padding:16px;max-width:1200px}
+.crafts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.crafts button{font:500 12px var(--f-mono);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:5px 10px;cursor:pointer}
+.crafts button[aria-current=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.stage{position:relative;background:#000;border-radius:6px;overflow:hidden;width:100%;max-width:960px;aspect-ratio:320/189}
+.stage canvas,.stage img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.vt{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin:8px 0 14px}
+.vt b{font:600 15px var(--f-head)}
+.vt span{font:400 12px var(--f-mono);color:var(--muted)}
+.vt label{font:500 12px var(--f-mono);color:var(--muted);display:flex;gap:6px;align-items:center}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.thumbs button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px;cursor:pointer;text-align:left;color:var(--ink)}
+.thumbs button[aria-current=true]{border-color:var(--accent);outline:2px solid var(--accent)}
+.thumbs img{display:block;width:100%;image-rendering:pixelated;background:#08101a}
+.thumbs small{font:400 11px var(--f-mono);color:var(--muted);display:block;padding:3px 2px 0}
+.group h2{font:600 13px var(--f-head);letter-spacing:.12em;text-transform:uppercase;margin:18px 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.group h2 small{font:400 11px var(--f-mono);color:var(--muted);letter-spacing:0;text-transform:none;margin-left:8px}
+.gal{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.gal figure{margin:0;background:#08101a;border:1px solid var(--line);border-radius:4px;padding:6px;display:grid;gap:4px;justify-items:center}
+.gal img{image-rendering:pixelated;display:block}
+.gal figcaption{font:400 10px var(--f-mono);color:#8a99a8}
+.wide img{width:min(100%,640px)}
+.hint{color:var(--muted);font-size:12px;max-width:80ch;margin-top:18px}
+.empty{color:var(--muted);padding:30px 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+<header>
+  <div class="top"><h1><span id="gamename">X-Wing</span> <span>Cockpits</span></h1><div class="count" id="count"></div><nav id="nav"></nav></div>
+  <div class="seg" id="seg" role="group" aria-label="Part">
+    <button data-p="views" aria-pressed="true">Cockpits</button><button data-p="screens" aria-pressed="false">Screens</button><button data-p="sprites" aria-pressed="false">Instruments</button><button data-p="bitmaps" aria-pressed="false">Flight bitmaps</button>
+  </div>
+</header>
+<main id="main"></main>
+<script src="common.js"></script>
+<script>
+(async () => {
+const info = await LFD.load('cockpits.js');
+LFD.nav('cockpits', info);
+const C = window.LFD_COCKPITS;
+const $ = s => document.querySelector(s), main = $('#main');
+if (!C){ main.innerHTML = LFD.noData; return; }
+const P = n => 'extracted/' + LFD.game + '/cockpit/' + n;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+$('#count').textContent = C.views.length + ' views · ' + C.sprites.length + ' instrument sprites · ' + C.bitmaps.length + ' bitmap frames';
+
+// a fixed starfield behind the cockpit window (the 3D view of the game)
+function starfield(cv){
+  const x = cv.getContext('2d'); cv.width = 320; cv.height = 189;
+  x.fillStyle = '#000'; x.fillRect(0, 0, 320, 189);
+  let s = 7;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 160; i++){ const b = 90 + rnd() * 165 | 0; x.fillStyle = 'rgb(' + b + ',' + b + ',' + b + ')'; x.fillRect(rnd() * 320 | 0, rnd() * 189 | 0, 1, 1); }
+}
+
+let part = 'views', craft = null, view = 0, space = true;
+const crafts = [...new Map(C.views.map(v => [v.craft, v.craft_name || v.craft])).entries()];
+function showViews(){
+  craft = craft || (crafts.find(c => /XWING|TIEFTR/.test(c[0])) || crafts[0] || [])[0];
+  const vs = C.views.filter(v => v.craft === craft && v.png);
+  if (!vs.length){ main.innerHTML = '<p class="empty">No cockpit views.</p>'; return; }
+  const v = vs[Math.min(view, vs.length - 1)];
+  KN.keep(() => main.innerHTML = '<div class="crafts">' + crafts.map(([k, n]) => '<button data-c="' + k + '" aria-current="' + (k === craft) + '">' + esc(n) + '</button>').join('') + '</div>' +
+    '<div class="stage"><canvas id="sf"></canvas><img id="big" alt=""></div>' +
+    '<div class="vt"><b></b><span></span><label><input type="checkbox" id="sp"' + (space ? ' checked' : '') + '> Space behind the window</label></div>' +
+    '<div class="thumbs">' + vs.map((x, i) => '<button data-v="' + i + '" aria-current="' + (x === v) + '"><img loading="lazy" alt="" src="' + P(x.png) + '"><small>' + esc(x.label) + (x.mirrored ? ' · mirrored' : '') + '</small></button>').join('') + '</div>' +
+    '<p class="hint">The cockpit picture of every view direction, as the game draws it over the 3D view; the window shows a fixed starfield here. Views marked “mirrored” are the opposite side drawn flipped, as the game does. “HIGH” views look up from the same direction. The instruments (needles, displays, damage lights) are separate sprites, see Instruments.</p>');
+  starfield($('#sf'));
+  $('#sf').hidden = !space;
+  $('#big').src = P(v.png);
+  $('.vt b').textContent = v.label;
+  $('.vt span').textContent = (v.craft_name || v.craft) + ' · ' + v.file + (v.mirrored ? ' (mirrored)' : '') + ' · window ' + (v.rect ? v.rect.join(', ') : '');
+  main.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { craft = b.dataset.c; view = 0; showViews(); });
+  main.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = +b.dataset.v; showViews(); });
+  $('#sp').onchange = e => { space = e.target.checked; $('#sf').hidden = !space; };
+}
+function gallery(items, groupKey, label, wide, title){
+  const by = new Map();
+  items.forEach(x => { const g = groupKey(x); if (!by.has(g)) by.set(g, []); by.get(g).push(x); });
+  let h = '';
+  for (const [g, xs] of by){
+    h += '<section class="group"><h2>' + esc(g) + '<small>' + xs.length + '</small></h2><div class="gal' + (wide ? ' wide' : '') + '">' +
+      xs.map(x => '<figure tabindex="0"><img loading="lazy" alt="" src="' + P(x.png) + '"' + (wide ? '' : ' style="width:' + (x.size[0] * 3) + 'px"') + '><figcaption>' + esc(label(x)) + '</figcaption></figure>').join('') + '</div></section>';
+  }
+  main.innerHTML = (h || '<p class="empty">Nothing here.</p>') + (title ? '<p class="hint">' + title + '</p>' : '');
+}
+// flight bitmaps: one entry per bitmap, animated through its frames
+let anim = null;
+function showBitmaps(){
+  const by = new Map();
+  C.bitmaps.forEach(b => { const k = b.name + (b.dup ? ' (' + b.dup + ')' : ''); if (!by.has(k)) by.set(k, []); by.get(k).push(b); });
+  main.innerHTML = '<div class="gal">' + [...by].map(([k, fr]) => {
+    const w = Math.max(...fr.map(f => f.size[0])), h = Math.max(...fr.map(f => f.size[1])), z = w < 40 ? 4 : w < 90 ? 3 : 2;
+    return '<figure tabindex="0"><div style="width:' + w * z + 'px;height:' + h * z + 'px;display:grid;place-items:center"><img alt="" data-fr="' + fr.map(f => P(f.png)).join('|') + '" src="' + P(fr[0].png) + '" style="width:' + fr[0].size[0] * z + 'px"></div>' +
+      '<figcaption>' + esc(k) + (fr.length > 1 ? ' · ' + fr.length + ' frames' : '') + '</figcaption></figure>';
+  }).join('') + '</div><p class="hint">Bitmaps the flight engine draws into space: planets, the Death Star, nebulae, debris and explosions (scaled with distance in the game). Each uses a 16-colour map from the program’s data; colour 0 is transparent.</p>';
+  let t = 0;
+  clearInterval(anim);
+  anim = setInterval(() => {
+    t++;
+    main.querySelectorAll('img[data-fr]').forEach(im => {
+      const fr = im.dataset.fr.split('|');
+      if (fr.length > 1 && !im.dataset.stop){ const i = t % fr.length; im.src = fr[i]; }
+    });
+  }, 120);
+}
+function render(){
+  clearInterval(anim);
+  if (part === 'views') showViews();
+  else if (part === 'screens') gallery(C.cp_files, x => x.craft || 'Other', x => x.label + ' · ' + x.file, true,
+    'The cockpit pictures as stored in CP/, one per file, with the window left transparent. TIE Fighter also keeps its in-flight menu screens here.');
+  else if (part === 'sprites') gallery(C.sprites, x => x.file, x => '#' + x.index, false,
+    'Instrument sprites: needles, digits, lights and displays the game draws onto the cockpit while flying. Their positions are given per craft in the .INT file; which state each sprite shows is decided by the flight code. Sprites of files no craft names are drawn with the camera palette, which may not be the game’s.');
+  else showBitmaps();
+}
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#seg button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  part = b.dataset.p; render();
+});
+// keyboard: arrows move between crafts, views and pictures; Enter opens a craft or view;
+// on an animated flight bitmap Enter / Space stops and restarts its animation
+const KN = LFD.keynav({items: '#main [data-c], #main [data-v], #main figure',
+  open: el => { const im = el.matches('figure') && el.querySelector('img[data-fr]'); if (im){ if (im.dataset.stop) delete im.dataset.stop; else im.dataset.stop = 1; } else if (!el.matches('figure')) el.click(); }});
+render();
+})().catch(e => console.error('cockpits.html: ' + (e && e.stack || e)));
+</script>

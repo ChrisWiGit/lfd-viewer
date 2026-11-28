@@ -1,0 +1,140 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LFD Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: short intro, then one card per game; each card has four section tiles (images, animations, films, sounds). */
+:root{
+  --bg:#eef0f3; --panel:#ffffff; --ink:#15202b; --muted:#566574; --line:#cfd6de;
+  --accent:#b45a00; --accent-ink:#ffffff; --screen:#0b0f14;
+  --f-head:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0c1218; --panel:#141c25; --ink:#e4eaf0; --muted:#8a99a8; --line:#243140;
+  --accent:#ffa733; --accent-ink:#1a1100; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1100px;margin:0 auto}
+.intro{padding:40px 0 26px;display:grid;gap:10px}
+.eyebrow{font:500 12px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 clamp(30px,5vw,46px)/1.05 var(--f-head);letter-spacing:.03em;text-transform:uppercase;margin:0;text-wrap:balance}
+h1 span{color:var(--accent)}
+.intro p{margin:0;max-width:62ch;color:var(--muted)}
+.games{display:grid;gap:22px}
+.game{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.gh h2{font:700 24px/1.1 var(--f-head);letter-spacing:.04em;text-transform:uppercase;margin:0}
+.gh .year{font:500 13px var(--f-mono);color:var(--muted)}
+.gh .state{margin-left:auto;font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.gh .state.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px}
+.tiles .tile{outline:1px solid var(--line)}
+.tiles .tile:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.tiles{grid-template-columns:1fr}}
+.tile{display:grid;grid-template-rows:auto 1fr;background:var(--panel);color:inherit;text-decoration:none;min-width:0}
+.tile .pic{aspect-ratio:8/5;background:var(--screen);display:grid;place-items:center;overflow:hidden}
+.tile .pic img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;display:block;transition:transform .3s ease}
+.tile .pic.contain img{object-fit:contain;padding:8%}
+.tile .wave{width:80%;height:46%;color:var(--accent)}
+.tile .meta{padding:10px 14px 14px;display:grid;gap:2px}
+.tile b{font:600 15px var(--f-head);letter-spacing:.06em;text-transform:uppercase}
+.tile span{font:400 12px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.tile:hover b,.tile:focus-visible b{color:var(--accent)}
+.tile:hover .pic img{transform:scale(1.04)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.planned{padding:18px;display:grid;gap:8px;color:var(--muted);max-width:70ch}
+.planned code,.setup code,footer code{font:500 13px var(--f-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:1px 6px}
+.setup{padding:18px;display:grid;gap:8px}
+footer{margin-top:28px;font-size:12px;color:var(--muted);max-width:75ch}
+@media (prefers-reduced-motion:reduce){.tile .pic img{transition:none}}
+</style>
+<div class="wrap">
+  <section class="intro">
+    <div class="eyebrow">LucasArts space sims · LFD archives</div>
+    <h1>LFD <span>Viewer</span></h1>
+    <p>Browse the images, animations, cutscenes and sounds stored in the game's resource archives. The data is extracted from your own copy of the game; this tool ships none of it.</p>
+  </section>
+  <div class="games" id="games"></div>
+  <footer>Game content belongs to its respective rights holders. Extracted files in <code>extracted/</code> are for personal viewing only.</footer>
+</div>
+<script src="common.js"></script>
+<script>
+// Games this tool knows about. 'planned' = format support not done yet.
+const KNOWN = [
+  {id: 'xwing', title: 'X-Wing', year: 1993},
+  {id: 'tie', title: 'TIE Fighter', year: 1994},
+];
+const WAVE = '<svg class="wave" viewBox="0 0 120 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">' +
+  [3,9,15,21,27,33,39,45,51,57,63,69,75,81,87,93,99,105,111,117].map((x, i) => {
+    const h = [6,12,20,14,30,18,10,24,34,16,8,22,28,12,18,26,10,14,6,4][i];
+    return '<line x1="' + x + '" y1="' + (20 - h / 2) + '" x2="' + x + '" y2="' + (20 + h / 2) + '"/>';
+  }).join('') + '</svg>';
+
+// line icons for sections without a preview picture
+const ICON = {
+  // a strip of three film frames with an arrow: films played in a row
+  scenes: '<rect x="8" y="10" width="30" height="22" rx="2"/><rect x="45" y="10" width="30" height="22" rx="2"/><rect x="82" y="10" width="30" height="22" rx="2"/>' +
+    '<path d="M38 21h7M75 21h7"/><path d="M8 6h104M8 36h104" stroke-dasharray="3 4"/>',
+  // a briefing page with text lines and a map marker
+  briefings: '<rect x="34" y="2" width="40" height="36" rx="2"/><path d="M41 11h26M41 17h26M41 23h16M41 29h20"/>' +
+    '<path d="M86 14a7 7 0 0 1 14 0c0 6-7 13-7 13s-7-7-7-13z"/><circle cx="93" cy="14" r="2.2"/>',
+  // a pilot's helmet with visor
+  pilot: '<path d="M44 30c0-14 7-25 16-25s16 11 16 25v4H44z"/><path d="M48 22h24v6H48z"/><path d="M60 5v8M52 34v4M68 34v4"/>',
+  // a trench in perspective, running to a vanishing point
+  trench: '<path d="M10 4l46 15M110 4L64 15M10 36l46-13M110 36L64 25"/><path d="M56 19v4M64 15v10M56 19h8M56 23h8"/><path d="M30 10v19M90 10v19" stroke-dasharray="2 3"/>',
+};
+function icon(name){ return '<svg class="wave" viewBox="0 0 120 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>'; }
+function tile(href, title, sub, pic, contain){
+  const img = pic ? (pic.startsWith('icon:') ? icon(pic.slice(5)) : '<img src="' + pic + '" alt="">') : WAVE;
+  return '<a class="tile" href="' + href + '"><div class="pic' + (contain ? ' contain' : '') + '">' + img +
+    '</div><div class="meta"><b>' + title + '</b><span>' + sub + '</span></div></a>';
+}
+
+(async () => {
+  await LFD.loadScript('extracted/games.js').catch(() => {});
+  const have = window.LFD_GAMES || {};
+  const list = KNOWN.slice();
+  Object.keys(have).forEach(id => { if (!list.some(g => g.id === id)) list.push({id, title: have[id].title, year: have[id].year}); });
+  const box = document.getElementById('games');
+  for (const g of list){
+    const d = have[g.id];
+    const card = document.createElement('article'); card.className = 'game';
+    const state = d ? '<span class="state ok">Ready</span>' : g.planned ? '<span class="state">Planned</span>' : '<span class="state">Not extracted</span>';
+    let body;
+    if (d){
+      const q = '?game=' + encodeURIComponent(g.id);
+      const p = d.posters || {};
+      const tiles = [
+        tile('images.html' + q + '&type=DELT', 'Images', d.images + ' pictures', p.images),
+        tile('images.html' + q + '&type=ANIM', 'Animations', d.animations + ' sprite sets', p.animations, true),
+        tile('films.html' + q, 'Films', d.films + ' cutscenes · ' + d.films_with_sound + ' with sound', p.films),
+        ...(d.scenes ? [tile('films.html' + q + '&view=scenes', 'Scenes', d.scenes + ' film sequences', 'icon:scenes')] : []),
+        tile('sounds.html' + q, 'Sounds', d.sounds + ' recordings', null),
+        ...(d.music ? [tile('music.html' + q, 'Music', d.music + (d.music_fx ? ' pieces and MIDI effects' : ' pieces of music'), null)] : []),
+        ...(d.briefings ? [tile('briefings.html' + q, 'Briefings', d.briefings + ' mission briefings', 'icon:briefings')] : []),
+        ...(d.briefings ? [tile('pilot.html' + q, 'Pilot', 'open and edit a pilot file', 'icon:pilot')] : []),
+      ];
+      if (d.models) tiles.push(tile('models.html' + q, 'Models', d.models + ' 3D models', p.models));
+      if (d.cockpits) tiles.push(tile('cockpits.html' + q, 'Cockpits', d.cockpits + ' cockpit views', p.cockpits));
+      if (d.models && g.id === 'xwing') tiles.push(tile('trench.html' + q, 'Trench', 'trench run, free reconstruction', 'icon:trench'));
+      body = '<div class="tiles" style="--n:' + tiles.length + '">' + tiles.join('') + '</div>';
+    } else if (g.planned){
+      body = '<div class="planned"><p style="margin:0">Uses the same LFD archive format as X-Wing. Support for its game-specific parts (palettes, film sounds) is not done yet.</p></div>';
+    } else {
+      body = '<div class="setup"><p style="margin:0">No data yet. Run <code>python extract.py &lt;game folder&gt;</code> in this folder, then reload this page.</p></div>';
+    }
+    card.innerHTML = '<div class="gh"><h2></h2><span class="year">' + g.year + '</span>' + state + '</div>' + body;
+    card.querySelector('h2').textContent = g.title;
+    box.appendChild(card);
+  }
+LFD.keynav({items: '.tiles a'});
+})();
+</script>
